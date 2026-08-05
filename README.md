@@ -1,5 +1,7 @@
 # RT-DETR-L Structural Floor-Plan Detector
 
+![RT-DETR-L structural floor-plan detection example](examples/AntPlan_Image_1_pred.png)
+
 Detects the load-bearing structure of a floor-plan image in one pass:
 **walls, doors, windows, railings, linkage points** (5 classes).
 
