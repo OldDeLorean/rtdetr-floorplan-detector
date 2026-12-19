@@ -2,7 +2,7 @@
 
 ![RT-DETR-L structural floor-plan detection example](examples/AntPlan_Image_1_pred.png)
 
-Detects the load-bearing structure of a floor-plan image in one pass:
+Detects structural elements in a floor-plan image in one pass:
 **walls, doors, windows, railings, linkage points** (5 classes).
 
 This is a straightforward application of **RT-DETR**
@@ -15,9 +15,14 @@ package contributes is the task adaptation (5 structural classes), the
 training recipe, the trained weights, and an honest benchmark against prior
 CubiCasa5K methods.
 
-Part of the **Architect Ant** paper —
-[arXiv:2606.10953](https://arxiv.org/abs/2606.10953)
-([HTML](https://arxiv.org/html/2606.10953)).
+## Resources
+
+**Architect-Ant: Editable Automatic Furnishing of Architectural Floor Plans**
+— **ICLR 2027**
+
+- [Project page](https://olddelorean.github.io/Architect-Ant/) · [Paper](https://arxiv.org/abs/2606.10953) · [HTML](https://arxiv.org/html/2606.10953)
+- [AntPlan on Hugging Face](https://huggingface.co/datasets/OldDelorean/AntPlan) — 505 architectural drawings with structural, room and furniture annotations.
+- [AntPlan structural detection on Roboflow](https://universe.roboflow.com/olddelorean/antplan-architectural-structure-detection-iclr-2027/dataset/1) — the five classes used here, with a fixed 405/100 detection split.
 
 **▶ Try it online — no setup:**
 [Kaggle notebook](https://www.kaggle.com/code/rodionovfedorshad/rtdetr-floorplan-detector)
@@ -31,7 +36,7 @@ accelerator — the preinstalled PyTorch no longer supports the P100).
 | architecture | RT-DETR-L ([Ultralytics](https://docs.ultralytics.com/models/rtdetr/) implementation), 32.8 M parameters |
 | checkpoint | `weights/rtdetr_l_autoresearch_60ep.pt` — **66 MB** (FP16 weights only, no optimizer state; inference-ready single file) |
 | input | 1024×1024 (trained & evaluated; other sizes degrade accuracy) |
-| training | CubiCasa5K official split (4200 train), 60 epochs, 2×A100 (~2.3 h) |
+| training | COCO-pretrained RT-DETR-L, then CubiCasa5K official split (4200 train), 60 epochs, 2×A100 (~2.3 h); no AntPlan fine-tuning in the released weights |
 | classes | wall · door · window · railing · linkage_point |
 
 Test-split accuracy (official CubiCasa5K 400-image test set):
@@ -94,7 +99,7 @@ below, doors/windows on top), per-class counts in the legend, confidence on
 every non-wall label. `--save-json` adds `<name>_pred.json` with
 `{cls, conf, xyxy}` per detection for programmatic use.
 
-Defaults: `--conf 0.25` (the threshold all reported numbers use),
+Defaults: `--conf 0.25` (visualization, polygon AP and pixel IoU; COCO box AP uses `0.001` to evaluate the precision–recall curve),
 `--imgsz 1024`, auto GPU/CPU. Run `python predict.py -h` for everything.
 
 ### 3. Examples
@@ -145,10 +150,20 @@ reproduces the model-card table above.
 
 ## Citation
 
-If you use this model or the comparison results, please cite the Architect
-Ant paper ([arXiv:2606.10953](https://arxiv.org/abs/2606.10953)), the
+If you use this model or the comparison results, please cite the [Architect-Ant
+paper](https://arxiv.org/abs/2606.10953) (ICLR 2027), the
 CubiCasa5K dataset (Kalervo et al., 2019, arXiv:1904.01920), the
 underlying detector: RT-DETR (Zhao et al., arXiv:2304.08069) / DETR
 (Carion et al., arXiv:2005.12872), and the
 [Ultralytics](https://github.com/ultralytics/ultralytics) library
 (Jocher, Qiu & Chaurasia — training/inference implementation used here).
+
+```bibtex
+@inproceedings{rodionov2027architectant,
+  title     = {Architect-Ant: Editable Automatic Furnishing of Architectural Floor Plans},
+  author    = {Rodionov, Fedor and Cveji{\'c}, Aleksandar and Birsak, Michael and
+               Femiani, John and Wonka, Peter},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2027}
+}
+```
