@@ -49,6 +49,43 @@ Test-split accuracy (official CubiCasa5K 400-image test set):
 | railing | 55.0 | 27.4 | 47.0 |
 | linkage_point | 60.0 | 26.5 | 56.6 |
 
+## Does adding AntPlan help?
+
+**Yes for ranking detections; not at every confidence threshold.** In a
+one-seed pilot, mixing AntPlan and CubiCasa5K equally improved AntPlan box
+AP by **6.89 points** over the same number of additional CubiCasa-only
+updates. On CubiCasa the difference was **−0.29 points**. Fine-tuning on
+AntPlan alone gave the highest AntPlan AP.
+
+All rows start from the **same released RT-DETR-L**. We held out the 100
+plans in AntPlan's public detection validation split (6,344 boxes), trained
+on the other 405 when applicable, and also evaluated the 400 CubiCasa test
+plans. Each continuation used 384 updates × 12 images at 1024². We evaluated
+the final weights, not a checkpoint selected on either test set.
+
+| Additional training after release | AntPlan AP50 | AntPlan AP | AntPlan F1 | CubiCasa AP50 | CubiCasa AP | CubiCasa F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| None (released checkpoint) | 70.16 | 56.27 | 65.90 | 75.30 | 45.29 | 69.19 |
+| CubiCasa only (matched control) | 71.64 | 57.46 | **67.44** | 75.96 | 45.95 | **70.76** |
+| Pooled: 4,200 CubiCasa + 405 AntPlan | 74.03 | 60.80 | 62.07 | **76.16** | **46.00** | 70.26 |
+| Balanced: 6 CubiCasa + 6 AntPlan per batch | 77.28 | 64.35 | 62.02 | 75.90 | 45.65 | 69.43 |
+| AntPlan only | **79.63** | **66.40** | 62.23 | 75.18 | 45.05 | 60.23 |
+
+**Reading the table.** All numbers are percentages. AP is five-class COCO
+bounding-box AP at IoU 0.50:0.95; AP50 uses IoU 0.50. F1 pools detections
+across classes at IoU 0.50 and the demo's fixed confidence threshold of
+0.25. Balanced training raised AntPlan recall from 81.64% to 89.09% versus
+the matched control, but precision fell from 57.45% to 47.56%. Most of the
+extra unmatched predictions were junctions. The demo still uses the original
+weights. A new threshold should be calibrated on separate validation data.
+
+**Scope.** This tests short continued training, not a new 60-epoch run from
+COCO. AntPlan structural labels began with a CubiCasa-trained RT-DETR-X,
+so scores measure agreement with detector-assisted annotations. The 95%
+paired plan-bootstrap interval for the balanced gain is +5.64 to +8.12 AP;
+it does not measure training-seed variation. [Protocol and split checks](Results/transfer/)
+· [Per-class scores and held-out IDs](Results/transfer/metrics.json).
+
 ## How it compares (see [`Results/`](Results/comparison_all_methods.md))
 
 ![comparison](Results/comparison_chart.png)
