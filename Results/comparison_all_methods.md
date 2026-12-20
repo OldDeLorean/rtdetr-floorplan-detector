@@ -10,36 +10,29 @@ Head-to-head details per method: [vs_cubicasa5k.md](vs_cubicasa5k.md) ·
 
 ## Full training from COCO
 
-Blue, teal and purple are independent 60-epoch RT-DETR-L runs starting
-from COCO, not the short fine-tuning experiments. All use the
-[same test sets and class definitions](transfer/). The natural run drew
-229,754 CubiCasa and 22,246 AntPlan primary images, uniformly sampling
-4,200 of the 4,605 training plans each epoch. The 75:25 run drew 189,000
-CubiCasa and 63,000 AntPlan primary images. Each full batch contained
-12 CubiCasa and 4 AntPlan plans, with 6 and 2 in the last half-batch.
-Both joint runs finished 3,998 optimizer updates. Augmentation can add
-mosaic tiles; the budget counts primary images only. We used the 400
-CubiCasa validation plans separately and scored the final EMA of each
-joint run, not the checkpoint with the best test performance.
+The **blue bars** show the released CubiCasa-only RT-DETR-L. The **teal bars**
+show the same architecture trained on CubiCasa and AntPlan in their natural
+proportions. Both started from COCO, used 60 × 4,200 primary draws and share
+the [same test sets and class definitions](transfer/).
 
-**AP changes in points (95% paired plan-bootstrap intervals):**
+The natural run sampled 4,200 of the 4,605 training plans uniformly without
+replacement each epoch. It drew 229,754 CubiCasa and 22,246 AntPlan primary
+images in total, excluding additional mosaic tiles. We used the 400 CubiCasa
+validation plans separately and scored the final moving-average checkpoint
+after 3,998 optimizer updates.
 
-| Comparison | AntPlan-100 | CubiCasa-400 |
-|---|---:|---:|
-| Natural − release | +7.29 [+5.31, +9.30] | −0.22 [−0.63, +0.22] |
-| 75:25 − release | +5.68 [+3.65, +8.05] | −0.72 [−1.16, −0.31] |
-| 75:25 − natural | −1.60 [−2.86, −0.19] | −0.51 [−0.89, −0.14] |
-
-These intervals describe variation across test plans, not training seeds.
-They use unrounded scores. The largest natural-mixture gains over the
-release on AntPlan were for junctions (+12.18 AP) and railings (+11.28 AP).
+Compared with the release, the natural mixture changed AntPlan AP by **+7.29**
+(95% interval +5.31 to +9.30) and CubiCasa AP by **−0.22** (−0.63 to +0.22).
+These paired intervals describe variation across test plans, not training
+seeds. AntPlan's largest gains were for junctions (+12.18 AP) and railings
+(+11.28 AP).
 
 [Full metrics](transfer/full_metrics.json) · [Training](transfer/natural.py)
 · [Pixel evaluation](transfer/box_iou.py) · [Paired intervals](transfer/compare.py)
 · [Render chart](transfer/chart.py)
 
 - Box AP uses the same five-class, YOLO-derived references and COCO scorer
-  for all three runs. Four shared classes appear in the CubiCasa class panel;
+  for both detectors. Four shared classes appear in the CubiCasa class panel;
   the mean includes junctions. AntPlan uses detector-assisted annotations.
 - The 95% intervals resample whole plans in pairs 1,000 times (seed 2027).
   Excluding AntPlan 161 and 269, which have similar shells in training,
@@ -52,7 +45,7 @@ release on AntPlan were for junctions (+12.18 AP) and railings (+11.28 AP).
   confidence wins overlapping pixels on a plane. IoU pools pixels across
   all 400 plans. This is a box proxy, not segmentation.
 - The original report below used polygon-derived boxes and a separate
-  rasterizer. The chart uses all three runs rescored together rather than
+  rasterizer. The chart uses both detectors rescored together rather than
   taking the release values from that report. For example, release
   railing IoU is 35.7 in the chart versus 34.5 in the historical table.
   The other methods' numbers are unchanged.
