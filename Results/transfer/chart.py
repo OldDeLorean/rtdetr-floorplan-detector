@@ -11,8 +11,8 @@ from matplotlib.patches import Patch
 # Historical references: Results/comparison_all_methods.md, blocks 1 and 2.
 MURANET = {'door':91.2,'window':92.2}
 CUBICASA = {'wall':72.2,'door':52.0,'window':65.4,'railing':22.9}
-SERIES = ['CubiCasa only', 'Natural mix (8.8% AntPlan)', 'CubiCasa5K (2019)', 'MuraNet†', 'xmarva']
-COLORS = ['#3374BD','#008375','#779E49','#C35385','#DD8C16']
+SERIES = ['CubiCasa only', 'Natural (8.8% AntPlan)', '75:25 (25% AntPlan)', 'CubiCasa5K (2019)', 'MuraNet†', 'xmarva']
+COLORS = ['#3374BD','#007D70','#744CB3','#547935','#AC406E','#A35E08']
 INK = '#152841'
 MUTED = '#465B73'
 CLASSES = ['wall','door','window','railing','linkage_point']
@@ -34,22 +34,20 @@ def panel(ax, title, keys, series):
     for i,k in enumerate(keys):
         entries = [(s,values[k]) for s,values in series.items() if k in values]
         width = min(.32, .88 / len(entries))
-        previous = None
         for j,(s,value) in enumerate(entries):
             x = i+(j-(len(entries)-1)/2)*width
             assert 0 <= value <= 100
-            ax.bar(x,value,width=width*.88,color=COLORS[s],linewidth=0)
-            label_y = value + 2.1
-            if previous is not None and width < .24 and abs(previous-label_y) < 7:
-                label_y = previous + 7.5
-            ax.text(x,label_y,f'{value:.1f}',ha='center',va='bottom',color=INK,
-                    fontsize=10.6 if len(entries)<4 else 9.5,weight='bold' if s==1 else 'normal')
-            previous = label_y
+            ax.bar(x,value,width=width*.89,color=COLORS[s],linewidth=0)
+            # Put the labels inside crowded clusters, always on their own bar.
+            compact = len(series) > 3 or len(keys) == 5
+            ax.text(x,value-2.2 if compact else value+2.1,f'{value:.1f}',ha='center',
+                    va='top' if compact else 'bottom',color='white' if compact else INK,
+                    rotation=90 if compact else 0,fontsize=10.7,weight='bold')
 
 
 def draw(data, path):
-    assert data['training']['epochs']==60 and data['training']['primary_images']==252000
-    models = [data['release'],data['natural']]
+    models = [data['release'],data['natural'],data['joint75']]
+    assert all(m['training']['epochs']==60 and m['training']['primary_images']==252000 for m in models[1:])
     assert all(r['ant']['plans']==100 and r['cubi']['plans']==400 and r['cubi']['pixel_proxy']['plans']==400 for r in models)
     mpl.rcParams.update({'font.family':'DejaVu Sans','figure.facecolor':'white','axes.facecolor':'white'})
     fig, axes = plt.subplots(2,2,figsize=(15,10.5),dpi=180)
@@ -57,13 +55,13 @@ def draw(data, path):
     fig.text(.049,.943,'RT-DETR-L   /   Training on CubiCasa and AntPlan',fontsize=22,weight='bold',color=INK)
     fig.text(.05,.902,'RT-DETR-L runs: COCO initialization  ·  252,000 primary draws each  ·  1024 × 1024 inputs  ·  Higher is better (%)',fontsize=13,color=MUTED)
     fig.legend(handles=[Patch(facecolor=color,label=name) for name,color in zip(SERIES,COLORS)],
-               loc='center left',bbox_to_anchor=(.042,.856),ncol=5,frameon=False,fontsize=12,labelcolor=INK,
-               handlelength=1.35,handletextpad=.45,columnspacing=1.65)
+               loc='center left',bbox_to_anchor=(.042,.856),ncol=6,frameon=False,fontsize=11.3,labelcolor=INK,
+               handlelength=1.25,handletextpad=.45,columnspacing=1.25)
     a = {i:m['cubi']['AP50_by_class'] for i,m in enumerate(models)}
-    a.update({3:MURANET,4:{'wall':29.0}})
+    a.update({4:MURANET,5:{'wall':29.0}})
     panel(axes[0,0], 'CubiCasa  ·  Box AP50', CLASSES[:4], a)
     b = {i:m['cubi']['pixel_proxy']['mask_iou'] for i,m in enumerate(models)}
-    b.update({2:CUBICASA,3:{'wall':78.4},4:{'wall':27.2}})
+    b.update({3:CUBICASA,4:{'wall':78.4},5:{'wall':27.2}})
     panel(axes[0,1], 'CubiCasa  ·  Pixel IoU‡', CLASSES[:4], b)
     panel(axes[1,0], 'AntPlan  ·  Box AP50', CLASSES, {i:m['ant']['AP50_by_class'] for i,m in enumerate(models)})
     metrics = [('CubiCasa','cubi','AP50'),('CubiCasa','cubi','AP'),('AntPlan','ant','AP50'),('AntPlan','ant','AP')]

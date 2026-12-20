@@ -53,27 +53,33 @@ Test-split accuracy (official CubiCasa5K 400-image test set):
 
 ### Full training from COCO
 
-Adding 405 AntPlan drawings to 4,200 CubiCasa training plans raised **AntPlan
-AP by 7.29 points**. CubiCasa AP changed by −0.22 points. These are separate
-RT-DETR-L runs starting from the same COCO weights, not continuations.
+**Natural sampling gave the best AntPlan AP.** Adding 405 AntPlan drawings
+to 4,200 CubiCasa plans raised AntPlan AP by 7.29 points over the release,
+with a −0.22 point change on CubiCasa. Increasing AntPlan's share to 25%
+lowered AP on both tests relative to natural sampling, but improved AntPlan
+F1 at the demo's confidence threshold.
 
 | Training data | AntPlan AP50 | AntPlan AP | AntPlan F1 | CubiCasa AP50 | CubiCasa AP | CubiCasa F1 |
 |---|---:|---:|---:|---:|---:|---:|
 | CubiCasa only (release) | 70.16 | 56.27 | 65.90 | 75.30 | 45.29 | 69.19 |
 | Natural mixture (8.8% AntPlan) | 77.77 | 63.56 | 62.72 | 75.10 | 45.07 | 69.51 |
+| 75:25 (25% AntPlan) | 75.82 | 61.95 | 66.37 | 74.36 | 44.56 | 68.88 |
 
-Both runs used 60 × 4,200 primary draws at 1024². The natural run sampled
-uniformly from the union without replacement within each budget epoch. We
-evaluated the last epoch, using the same 100 held-out AntPlan and 400 CubiCasa
-test images as below. On AntPlan, the largest AP gains were for junctions
-(+12.18) and railings (+11.28). At confidence 0.25, recall rose from 80.96%
-to 89.33% but precision fell from 55.56% to 48.33%. The released weights
-remain the demo default.
+All three RT-DETR-L runs started from COCO and used 60 × 4,200 primary
+draws at 1024². The natural run sampled uniformly from the union. The 75:25
+run drew 12 CubiCasa and 4 AntPlan images per full batch. We scored both
+new runs at the last epoch on 100 held-out AntPlan and 400 CubiCasa test
+images. AP averages five classes over IoU 0.50–0.95. F1 pools detections
+at IoU 0.50 and confidence 0.25. All scores are percentages.
 
-The 95% paired plan-bootstrap intervals for the AP changes are +5.31 to
-+9.30 on AntPlan and −0.63 to +0.22 on CubiCasa. Each recipe ran once;
-these intervals do not capture seed variation. [Chart](Results/comparison_chart.png)
-· [Full results and methods](Results/comparison_all_methods.md#full-training-from-coco).
+**At the demo threshold**, 75:25 produced 1,333 fewer unmatched AntPlan
+predictions than natural sampling, but missed 169 more labeled objects.
+Precision rose from 48.33% to 53.78% and recall fell from 89.33% to 86.66%.
+These are single-seed results against detector-assisted AntPlan annotations.
+The demo still uses the released CubiCasa-only weights.
+
+[Chart](Results/comparison_chart.png) · [Paired intervals and methods](Results/comparison_all_methods.md#full-training-from-coco)
+· [All measurements](Results/transfer/full_metrics.json)
 
 ### Short fine-tuning pilot
 

@@ -1,8 +1,12 @@
-# Reproduce the AntPlan transfer pilot
+# Reproduce the AntPlan detector comparisons
 
 [Comparison table](../../README.md#does-adding-antplan-help) · [Per-class results, split IDs and confidence intervals](metrics.json)
 
-This is a **single-seed continuation experiment**. It asks how to spend a fixed number of additional updates starting with the released RT-DETR-L. It does not compare training from scratch, and none of the four continuations replaces the repository checkpoint.
+The [full-budget comparison](../comparison_all_methods.md#full-training-from-coco)
+starts from COCO and uses the entire training schedule. The separate pilot
+asks how to spend a fixed number of additional updates starting with the
+released CubiCasa-trained checkpoint. All experiments use one seed. None
+replaces the repository checkpoint.
 
 ## Inputs
 
@@ -10,7 +14,48 @@ This is a **single-seed continuation experiment**. It asks how to spend a fixed 
 2. Place the same five-class [CubiCasa5K YOLO conversion used for training](../../README.md#retrain--evaluate-yourself) under `inputs/cubicasa5k_yolo/`, with `data.yaml`, `images/{train,test}/` and `labels/{train,test}/`. This conversion is not bundled. For this pilot, both datasets use axis-aligned YOLO boxes in the order `wall, door, window, railing, linkage_point`. The original polygon benchmark is separate. Never assume category IDs in a different export have this order.
 3. Use the repository's `weights/rtdetr_l_autoresearch_60ep.pt` (SHA-256 in `metrics.json`). The baseline had COCO initialization followed by 60 epochs on CubiCasa5K. The AntPlan-only row **also starts from that baseline**.
 
-## Run
+## Full training from COCO
+
+Add the CubiCasa validation files under `images/val` and `labels/val` in the
+CubiCasa conversion. Use the environment below, including the same Ultralytics
+version. For each run create a fresh working directory and place the official
+[RT-DETR-L weights](https://github.com/ultralytics/assets/releases/download/v8.4.0/rtdetr-l.pt)
+and [AMP probe](https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n.pt)
+in it. From the repository root, set `code` and `data` before changing into
+that directory. Run once with `mix=natural`, then in a separate directory
+with `mix=joint75`. Use an available GPU.
+
+```bash
+code=$PWD/Results/transfer
+data=$PWD/inputs
+mix=natural
+cd "runs/$mix"
+export CUDA_VISIBLE_DEVICES=1 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1
+python "$code/natural.py" --data "$data" --mix "$mix"
+python "$code/natural.py" --data "$data" --mix "$mix" --evaluate
+python "$code/operating_point.py" "$mix"
+```
+
+`fit/weights/last.pt` is the evaluated checkpoint. `draws.jsonl` records
+every primary draw and `split.json` the allowed files. The natural sampler
+draws without replacement within a budget epoch. The 75:25 sampler cycles
+through shuffled AntPlan draws and avoids repeated plans within a batch.
+The same optimizer, learning-rate schedule, augmentation and six workers
+are used in both runs. Mosaic closes for the final ten epochs.
+
+To regenerate the chart from [published scores](full_metrics.json), run
+`python chart.py full_metrics.json ../comparison_chart.png` in this directory.
+To regenerate scores, first run the release-only evaluation below. From a
+new analysis directory, use the three result folders named `release`,
+`natural` and `joint75` as inputs to `box_iou.py` and then `compare.py` in
+that order. The former needs the original CubiCasa test SVGs and pinned
+`House` parser described in its docstring; we used a separate CPU environment
+with NumPy 1.26.4, SciPy 1.10.1, scikit-image 0.24.0, svgpathtools 1.6.1 and
+OpenCV 4.10.0.84. The latter uses the pilot environment. The two scripts
+write intermediate pixel summaries and `full_metrics.json` in the working
+directory.
+
+## Short fine-tuning pilot
 
 From the repository root, in a Python 3.10 environment with CUDA-enabled PyTorch 2.6.0 and torchvision 0.21.0. The pilot used one 80 GB A100. Choose an available physical GPU and a new output directory. The scripts refuse to overwrite a training arm.
 

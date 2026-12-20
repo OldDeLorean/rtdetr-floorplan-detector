@@ -1,7 +1,7 @@
-"""Run after training: python compare.py /path/to/pilot01/release natural.
+"""Run after training: python compare.py /path/to/pilot01/release natural joint75.
 
-Requires the transfer pilot's uncertainty.py on PYTHONPATH. Both folders must
-contain the original predictions, operating-point counts and matching test IDs.
+All three folders must contain original predictions, operating-point counts
+and matching test IDs. Run box_iou.py first for the three pixel summaries.
 """
 import json
 from pathlib import Path
@@ -36,9 +36,8 @@ def summary(folder):
     return bbox
 
 
-def paired(release, natural, domain, results):
-    first, second = release / f'{domain}_gt.json', natural / f'{domain}_gt.json'
-    assert first.read_bytes() == second.read_bytes()
+def paired(folders, domain, results):
+    first = folders['release'] / f'{domain}_gt.json'
     truth = read(first)
     n = len(truth['images'])
     assert (n,len(truth['annotations'])) == {'ant':(100,6344),'cubi':(400,25968)}[domain]
@@ -47,8 +46,9 @@ def paired(release, natural, domain, results):
     exclude = {'floorplan_269.png','floorplan_161.png'} if domain=='ant' else {'high_quality_5836_F1_scaled.png'}
     reduced = np.array([im['file_name'] not in exclude for im in truth['images']], dtype=np.int32)
     assert reduced.sum() == n-len(exclude)
-    samples, points, subset = [], [], []
-    for arm, folder in [('release',release),('natural',natural)]:
+    samples, points, subset = {}, {}, {}
+    for arm, folder in folders.items():
+        assert read(folder / f'{domain}_gt.json') == truth
         # The original matcher expects the AntPlan filenames; its COCO logic is domain independent.
         with TemporaryDirectory() as temp:
             for suffix in ['pred','gt']:
@@ -57,21 +57,28 @@ def paired(release, natural, domain, results):
         assert not any(item[-1] for item in matches), 'mixed hit/miss tie within one plan'
         point = precision(matches,counts)
         np.testing.assert_allclose(point,[results[arm][domain][k] for k in ['AP','AP50']],atol=1e-8,rtol=0)
-        points.append(point)
-        subset.append(precision(matches,reduced))
-        samples.append(np.array([precision(matches,w) for w in draws]))
-    low,high = np.percentile(samples[1]-samples[0],[2.5,97.5],axis=0)
-    contrast = {metric:dict(delta=d,low=l,high=h,delta_excluding_overlaps=v) for metric,d,l,h,v in
-                zip(['AP','AP50'],points[1]-points[0],low,high,subset[1]-subset[0])}
-    np.savez_compressed(f'{domain}_paired.npz',weights=draws,release=samples[0],natural=samples[1])
-    print(domain,contrast,flush=True)
-    return contrast
+        points[arm] = point
+        subset[arm] = precision(matches,reduced)
+        samples[arm] = np.array([precision(matches,w) for w in draws])
+    np.savez_compressed(f'{domain}_paired.npz', weights=draws, **samples)
+    for candidate, baseline in [('natural','release'), ('joint75','release'), ('joint75','natural')]:
+        low, high = np.percentile(samples[candidate]-samples[baseline],[2.5,97.5],axis=0)
+        key = f'{candidate}_minus_{baseline}'
+        contrast = {metric:dict(delta=d,low=l,high=h,delta_excluding_overlaps=v) for metric,d,l,h,v in
+                    zip(['AP','AP50'],points[candidate]-points[baseline],low,high,subset[candidate]-subset[baseline])}
+        results.setdefault(key, {})[domain] = contrast
+        print(domain, key, contrast, flush=True)
 
 
 if __name__=='__main__':
-    base, joint = map(Path, sys.argv[1:])
-    training = read(joint/'training.json')
-    assert training['epochs']==60 and training['primary_images']==252000==training['cubi']+training['ant']
-    result = dict(training=training, release=summary(base), natural=summary(joint))
-    result['natural_minus_release'] = {k:paired(base,joint,k,result) for k in ['ant','cubi']}
+    base, natural, joint75 = map(Path, sys.argv[1:])
+    folders = dict(release=base, natural=natural, joint75=joint75)
+    result = {name:summary(folder) for name,folder in folders.items()}
+    for name in ['natural','joint75']:
+        training = read(folders[name]/'training.json')
+        assert training['epochs']==60 and training['primary_images']==252000==training['cubi']+training['ant']
+        result[name]['training'] = training
+    assert result['joint75']['training']['ant'] == 63000
+    for domain in ['ant','cubi']:
+        paired(folders, domain, result)
     Path('full_metrics.json').write_text(json.dumps(result,indent=2,allow_nan=False)+'\n')
