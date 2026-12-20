@@ -51,11 +51,35 @@ Test-split accuracy (official CubiCasa5K 400-image test set):
 
 ## Does adding AntPlan help?
 
-**Yes for ranking detections; not at every confidence threshold.** In a
-one-seed pilot, mixing AntPlan and CubiCasa5K equally improved AntPlan box
-AP by **6.89 points** over the same number of additional CubiCasa-only
-updates. On CubiCasa the difference was **−0.29 points**. Fine-tuning on
-AntPlan alone gave the highest AntPlan AP.
+### Full training from COCO
+
+Adding 405 AntPlan drawings to 4,200 CubiCasa training plans raised **AntPlan
+AP by 7.29 points**. CubiCasa AP changed by −0.22 points. These are separate
+RT-DETR-L runs starting from the same COCO weights, not continuations.
+
+| Training data | AntPlan AP50 | AntPlan AP | AntPlan F1 | CubiCasa AP50 | CubiCasa AP | CubiCasa F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| CubiCasa only (release) | 70.16 | 56.27 | 65.90 | 75.30 | 45.29 | 69.19 |
+| Natural mixture (8.8% AntPlan) | 77.77 | 63.56 | 62.72 | 75.10 | 45.07 | 69.51 |
+
+Both runs used 60 × 4,200 primary draws at 1024². The natural run sampled
+uniformly from the union without replacement within each budget epoch. We
+evaluated the last epoch, using the same 100 held-out AntPlan and 400 CubiCasa
+test images as below. On AntPlan, the largest AP gains were for junctions
+(+12.18) and railings (+11.28). At confidence 0.25, recall rose from 80.96%
+to 89.33% but precision fell from 55.56% to 48.33%. The released weights
+remain the demo default.
+
+The 95% paired plan-bootstrap intervals for the AP changes are +5.31 to
++9.30 on AntPlan and −0.63 to +0.22 on CubiCasa. Each recipe ran once;
+these intervals do not capture seed variation. [Chart](Results/comparison_chart.png)
+· [Full results and methods](Results/comparison_all_methods.md#full-training-from-coco).
+
+### Short fine-tuning pilot
+
+In a separate pilot, equal mixing improved AntPlan AP by 6.89 points over
+the same number of extra CubiCasa-only updates. On CubiCasa the difference
+was −0.29 points. Fine-tuning on AntPlan alone gave the highest AntPlan AP.
 
 All rows start from the **same released RT-DETR-L**. We held out the 100
 plans in AntPlan's public detection validation split (6,344 boxes), trained
@@ -88,7 +112,11 @@ it does not measure training-seed variation. [Protocol and split checks](Results
 
 ## How it compares (see [`Results/`](Results/comparison_all_methods.md))
 
-![comparison](Results/comparison_chart.png)
+![RT-DETR-L trained with and without AntPlan: box AP on AntPlan and CubiCasa, plus CubiCasa pixel IoU](Results/comparison_chart.png)
+
+The RT-DETR-L bars above use matched re-evaluations. The historical
+comparisons below refer to the original CubiCasa-only release and its
+[original evaluation protocol](Results/comparison_all_methods.md).
 
 - **vs CubiCasa5K (2019, segmentation):** better *in their own pixel-IoU
   metric* on all four shared classes (e.g. wall 76.9 vs 72.2, door 66.4 vs

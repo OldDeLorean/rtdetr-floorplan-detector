@@ -1,12 +1,47 @@
 # CubiCasa5K structural elements — all four methods, unified metrics
 
-Comparison of our **RT-DETR-L** structural detector against the three reference
-works on the CubiCasa5K **test split** (400 plans, same 4200/400/400 split
-everywhere), classes **wall / door / window / railing**. Run 2026-07-18.
+The updated chart compares RT-DETR-L training recipes on AntPlan and
+CubiCasa5K. The reference methods cover different tasks. MuraNet reports
+a custom split; the other CubiCasa measurements use the official 400 test plans.
 Head-to-head details per method: [vs_cubicasa5k.md](vs_cubicasa5k.md) ·
 [vs_muranet.md](vs_muranet.md) · [vs_xmarva.md](vs_xmarva.md).
 
 ![comparison chart](comparison_chart.png)
+
+## Full training from COCO
+
+Blue and teal are 60-epoch RT-DETR-L runs, not the short fine-tuning
+experiments. Both use the [same test sets and class definitions](transfer/).
+The natural run drew 229,754 CubiCasa and 22,246 AntPlan primary images,
+uniformly sampling 4,200 of the 4,605 training plans each epoch. The 400
+CubiCasa validation plans were separate. The reported joint checkpoint is
+the final EMA, not the best test result. Augmentation can add mosaic tiles;
+the training budget counts primary images only.
+
+[Full metrics](transfer/full_metrics.json) · [Training](transfer/natural.py)
+· [Pixel evaluation](transfer/box_iou.py) · [Paired intervals](transfer/compare.py)
+· [Render chart](transfer/chart.py)
+
+- Box AP uses the same five-class, YOLO-derived references and COCO scorer
+  for both detectors. Four shared classes appear in the CubiCasa class panel;
+  the mean includes junctions. AntPlan uses detector-assisted annotations.
+- The 95% intervals resample whole plans in pairs 1,000 times (seed 2027).
+  Excluding AntPlan 161 and 269, which have similar shells in training,
+  changes the natural gain from +7.29 to +7.27 AP. Dropping the known
+  CubiCasa train/test duplicate changes the difference from −0.22 to −0.20.
+- Pixel IoU uses the original [CubiCasa5K](https://doi.org/10.5281/zenodo.2613548)
+  test SVGs parsed by [House](https://github.com/CubiCasa/CubiCasa5k/blob/c34440266665a11f4484eb06cd2e4b7d72ad76c1/floortrans/loaders/house.py)
+  at F1_scaled size. Each RT-DETR-L model uses the same 0.25 threshold,
+  rounded half-open rectangles and separate room and icon planes. Higher
+  confidence wins overlapping pixels on a plane. IoU pools pixels across
+  all 400 plans. This is a box proxy, not segmentation.
+- The original report below used polygon-derived boxes and a separate
+  rasterizer. The chart uses both detectors rescored together rather than
+  taking one detector's values from that report. For example, release
+  railing IoU is 35.7 in the chart versus 34.5 in the historical table.
+  The other methods' numbers are unchanged.
+
+## Original CubiCasa comparison (2026-07-18)
 
 No single metric is natively reported by all four works, so the unified view
 has two blocks, each computed identically for every method that can produce it
